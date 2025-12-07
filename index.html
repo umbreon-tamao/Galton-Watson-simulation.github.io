@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>On the Probability of the Extinction of Families</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+  <style>
+    /* --- MEDIEVAL THEME ENGINE --- */
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@400;700&family=IM+Fell+English+SC&family=Lato:wght@400;700&display=swap');
+
+    :root {
+      --paper: #f4e4bc;
+      --ink: #2c1a0b;
+      --accent: #8b4513;
+      --panel-bg: rgba(243, 229, 171, 0.96);
+      --border: 3px double #5c4033;
+    }
+
+    body {
+      margin: 0;
+      background-color: var(--paper);
+      color: var(--ink);
+      font-family: 'Cinzel', serif;
+      overflow-x: hidden;
+      overflow-y: scroll;
+    }
+
+    /* Paper Texture */
+    body::before {
+      content: ''; position: fixed; inset: 0; z-index: -1;
+      background-image: url("data:image/svg+xml,%3Csvg width='200' height='200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.65' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.06'/%3E%3C/svg%3E");
+      opacity: 0.9; pointer-events: none;
+    }
+
+    /* --- SIDEBAR --- */
+    #controls {
+      position: fixed; top: 20px; left: 20px; width: 360px;
+      background: var(--panel-bg); border: var(--border); padding: 15px; 
+      box-shadow: 8px 8px 0 rgba(44,26,11,0.15);
+      max-height: 92vh; overflow-y: auto; z-index: 100;
+      border-radius: 4px;
+    }
+    
+    h1 { margin: 0 0 10px 0; font-size: 1.3rem; text-align: center; border-bottom: 2px solid var(--ink); padding-bottom: 8px; letter-spacing: 1px; }
+    h2 { font-size: 0.85rem; margin: 15px 0 5px 0; opacity: 0.9; text-transform: uppercase; border-bottom: 1px solid rgba(44,26,11,0.2); }
+
+    .control-row { margin-bottom: 8px; }
+    label.row-label { display: flex; justify-content: space-between; font-family: 'Lato', sans-serif; font-weight: 700; font-size: 0.8rem; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; height: 4px; }
+    
+    /* Stats & Charts */
+    .stats-row {
+        display: flex; justify-content: space-between; 
+        font-family: 'Lato', sans-serif; font-weight: bold; font-size: 0.8rem;
+        padding: 6px; background: rgba(255,255,255,0.4); border: 1px solid rgba(44,26,11,0.2); margin-bottom: 10px;
+    }
+    #mini-chart-box { height: 80px; background: rgba(255,255,255,0.4); border: 1px solid var(--ink); margin-bottom: 10px; padding: 2px; }
+
+    /* Probability Sliders */
+    #prob-list { background: rgba(255,255,255,0.3); padding: 8px; border: 1px solid rgba(44,26,11,0.1); margin-top: 5px; }
+    .prob-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-family: 'Lato', sans-serif; }
+    .prob-row label { width: 25px; font-weight: 700; font-size: 0.85rem; }
+    .prob-row input[type='range'] { flex: 1; }
+    .prob-row input[type='number'] {
+        width: 50px; text-align: right; padding: 2px;
+        background: rgba(255,255,255,0.8); border: 1px solid rgba(44,26,11,0.3);
+        border-radius: 3px; font-family: 'Lato', monospace; font-weight: bold; font-size: 0.8rem;
+    }
+
+    /* Lock Button */
+    .lock-btn {
+        background: transparent; border: none; cursor: pointer; font-size: 1rem; width: 20px; opacity: 0.4; padding: 0;
+    }
+    .lock-btn:hover { opacity: 1; transform: scale(1.1); }
+    .lock-btn.locked { opacity: 1; color: var(--accent); }
+    .prob-row.is-locked input { opacity: 0.5; pointer-events: none; filter: grayscale(1); }
+
+    /* Buttons */
+    .btn-row { display: flex; gap: 8px; margin-top: 15px; }
+    button {
+        padding: 10px; border-radius: 4px; border: none; cursor: pointer;
+        font-weight: 700; font-family: 'Cinzel', serif; flex: 1; font-size: 0.8rem;
+        transition: 0.2s;
+    }
+    button.primary { background: #5c4033; color: #f4e4bc; border: 1px solid #2c1a0b; }
+    button.primary:hover { background: #4a332a; filter: brightness(1.1); }
+    button.ghost { background: transparent; border: 2px solid var(--ink); color: var(--ink); }
+    button.ghost:hover { background: rgba(44,26,11,0.1); }
+    
+    #btn-analyze {
+        width: 100%; margin-top: 5px; background: #2c1a0b; color: #f4e4bc; 
+        border: 1px solid #000; display: none; 
+    }
+
+    /* --- CANVAS --- */
+    #simCanvas { display: block; margin-left: 400px; margin-top: 20px; }
+
+    /* --- MODALS --- */
+    .modal-overlay {
+        position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+        background: rgba(44, 26, 11, 0.9); z-index: 200;
+        display: none; align-items: center; justify-content: center;
+    }
+    .modal-content {
+        background: #fdf6e3; width: 850px; max-width: 95%; max-height: 95vh;
+        overflow-y: auto; padding: 30px; border-radius: 4px;
+        box-shadow: 0 20px 50px rgba(0,0,0,0.6); position: relative;
+        font-family: 'Lato', sans-serif; border: 4px double #5c4033; color: #2c1a0b;
+    }
+    .close-modal {
+        position: absolute; top: 15px; right: 25px; font-size: 2rem; cursor: pointer; color: var(--ink);
+    }
+    
+    /* Welcome Styles */
+    .welcome-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 20px; text-align: left; }
+    .welcome-header { font-family: 'Cinzel', serif; text-align: center; border-bottom: 2px solid #5c4033; padding-bottom: 15px; margin-bottom: 10px; }
+    .welcome-section h4 { font-family: 'Cinzel', serif; border-bottom: 1px solid #ccc; padding-bottom: 5px; margin-bottom: 10px; color: #5c4033; font-size: 1.1rem; }
+    .welcome-section p { font-size: 0.95rem; line-height: 1.5; margin-bottom: 10px; }
+    .instruction-list { list-style: none; padding: 0; }
+    .instruction-list li { margin-bottom: 12px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; }
+    .key-icon { font-weight: bold; background: #e8dcb5; padding: 2px 6px; border-radius: 4px; border: 1px solid #5c4033; font-family: monospace; }
+
+    /* Analytics Grid */
+    .chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 15px; }
+    .chart-wrapper { background: #fff; padding: 10px; border: 1px solid #ccc; border-radius: 4px; height: 240px; }
+    .full-width { grid-column: span 2; height: 340px; }
+    .surname-input-group { display: flex; justify-content: center; align-items: center; gap: 10px; margin-bottom: 5px; }
+    .surname-input-group input { width: 60px; text-align: center; }
+
+    #welcome-modal { display: flex; } /* Show on load */
+
+  </style>
+</head>
+<body>
+
+  <div id="welcome-modal" class="modal-overlay">
+      <div class="modal-content">
+          <span class="close-modal" onclick="closeWelcome()">&times;</span>
+          
+          <div class="welcome-header">
+              <h1 style="border:none; font-size: 2rem; margin:0;">Galton's Ledger</h1>
+              <h3 style="margin:0; opacity:0.6; font-family:'Lato';">On the Probability of the Extinction of Families (1875)</h3>
+          </div>
+          
+          <div class="welcome-grid">
+              <div class="welcome-section">
+                  <h4>The Paradox</h4>
+                  <p>In 1875, Sir Francis Galton noticed that aristocratic names were vanishing, even though the population was growing. He asked: Is this biological decay, or just statistics?</p>
+                  <p>He proved that even in a healthy population, surnames go extinct purely by chance in the early generations.</p>
+                  
+                  <h4>The Variables (t<sub>n</sub>)</h4>
+                  <p>The core of the simulation is the <b>Fertility Probability</b>:</p>
+                  <ul style="font-size:0.9rem;">
+                      <li><b>t<sub>0</sub></b>: Probability of having 0 heirs (The Line Ender).</li>
+                      <li><b>t<sub>1</sub></b>: Probability of having 1 heir (Stagnation).</li>
+                      <li><b>t<sub>2</sub>+</b>: Probability of growth.</li>
+                  </ul>
+                  <p><b>R₀ (Expected Offspring):</b> If this number is ≤ 1.00, extinction is mathematically guaranteed.</p>
+              </div>
+
+              <div class="welcome-section">
+                  <h4>The Interface</h4>
+                  <ul class="instruction-list">
+                      <li><span class="key-icon">Start</span> Runs the simulation continuously. Watch the tree grow.</li>
+                      <li><span class="key-icon">Step</span> Advances exactly one generation. Use this to study the "dice roll" moment.</li>
+                      <li><span class="key-icon">Reset</span> Wipes the ledger and applies new settings.</li>
+                      <li><span class="key-icon">Analyze</span> Opens detailed graphs (Census, Diversity, Lineage Tracking) after a run finishes.</li>
+                  </ul>
+                  
+                  <h4>The Smart Lock 🔓</h4>
+                  <p>Probabilities must sum to 100%. Use the Lock icon to freeze specific sliders (like t<sub>0</sub>). The system will automatically balance the remaining unlocked sliders.</p>
+              </div>
+          </div>
+
+          <div style="text-align:center; margin-top:30px;">
+              <button class="primary" style="padding: 15px 50px; font-size: 1.2rem;" onclick="closeWelcome()">Open Ledger</button>
+          </div>
+      </div>
+  </div>
+
+  <div id="controls">
+    <h1>Galton-Watson Process</h1>
+    
+    <div class="stats-row">
+        <span id="status">State: SETUP</span>
+        <span>Pop: <span id="current-pop">50</span></span>
+    </div>
+
+    <div id="mini-chart-box">
+      <canvas id="liveChart"></canvas>
+    </div>
+
+    <button id="btn-analyze" onclick="showAnalytics()">📊 Open Analytics Report</button>
+
+    <h2>Population Settings</h2>
+    <div class="control-row">
+      <label class="row-label"><span>Starting Surnames</span><span id="disp-pop">50</span></label>
+      <input id="sl-pop" type="range" min="5" max="300" value="50">
+    </div>
+
+    <div class="control-row">
+      <label class="row-label"><span>Max Generations</span><span id="disp-gen">20</span></label>
+      <input id="sl-gen" type="range" min="5" max="100" value="20">
+    </div>
+
+    <h2>Fertility Odds (Sum = 1.0)</h2>
+    <div class="control-row">
+      <label class="row-label"><span>Max Offspring (q)</span><span id="disp-q">3</span></label>
+      <input id="sl-q" type="range" min="1" max="6" value="3">
+    </div>
+
+    <div id="prob-list"></div>
+    <div style="margin-top:5px; text-align:center; font-weight:bold; font-size:0.8rem; font-family:'Lato';">
+        Expected Offspring (R₀): <span id="r0-val">1.00</span>
+    </div>
+
+    <div class="btn-row">
+      <button class="ghost" id="btn-reset">Reset</button>
+      <button id="btn-step" class="ghost">Step</button>
+      <button id="btn-run" class="primary">Start</button>
+    </div>
+  </div>
+
+  <canvas id="simCanvas"></canvas>
+
+  <div id="analytics-modal" class="modal-overlay">
+      <div class="modal-content">
+          <span class="close-modal" onclick="hideAnalytics()">&times;</span>
+          <h1 style="border:none; margin-bottom:0; font-family:'Cinzel';">Simulation Analysis</h1>
+          <p style="text-align:center; color:#666; margin-top:0;">Deep dive into survivorship data.</p>
+
+          <div class="chart-grid">
+              <div class="chart-wrapper">
+                  <h3 style="text-align:center; margin:0 0 10px 0; font-size:0.9rem;">Total Population</h3>
+                  <canvas id="chart-total"></canvas>
+              </div>
+
+              <div class="chart-wrapper">
+                  <h3 style="text-align:center; margin:0 0 10px 0; font-size:0.9rem;">Active Surnames (Diversity)</h3>
+                  <canvas id="chart-diversity"></canvas>
+              </div>
+
+              <div class="chart-wrapper">
+                  <h3 style="text-align:center; margin:0 0 5px 0; font-size:0.9rem;">Specific Lineage Tracker</h3>
+                  <div class="surname-input-group">
+                      <label style="font-size:0.8rem;">Track Lineage ID:</label>
+                      <input type="number" id="surname-tracker-input" value="1" min="1" onchange="updateSurnameChart(this.value)">
+                  </div>
+                  <canvas id="chart-surname"></canvas>
+              </div>
+
+              <div class="chart-wrapper full-width">
+                  <h3 style="text-align:center; margin:0 0 5px 0; font-size:0.9rem;">Market Share (Time Travel)</h3>
+                  <div class="pie-controls">
+                      Generation: <span id="view-gen-val">0</span>
+                      <input type="range" id="time-slider" min="0" max="0" value="0" style="width:50%; vertical-align:middle; margin-left:10px;" oninput="updatePie(this.value)">
+                  </div>
+                  <div style="height:180px; display:flex; justify-content:center;">
+                      <canvas id="chart-pie"></canvas>
+                  </div>
+              </div>
+          </div>
+      </div>
+  </div>
+
+<script>
+/* ======= CORE STATE ======= */
+const state = {
+  running: false,
+  finished: false,
+  pop: 50,
+  maxGen: 20,
+  q: 3,
+  probs: [],          
+  locked: [],
+  lastEdited: [],     
+  entities: [],      
+  generationCounts: [], 
+  census: [] // { gen: 0, total: 50, families: 50, counts: {0:1, 1:1...} }
+};
+
+/* ======= CANVAS & VISUALS ======= */
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+const genRowHeight = 100;     
+
+// Sidebar Mini Chart
+const miniChart = new Chart(document.getElementById('liveChart').getContext('2d'), {
+  type:'line',
+  data:{ labels: [], datasets:[{ label:'Active Families', data: [], borderColor:'#8b4513', backgroundColor:'rgba(139,69,19,0.1)', fill:true, tension:0.3, pointRadius:0, borderWidth: 2 }] },
+  options:{ animation:false, responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{display:false}, y:{beginAtZero:true, grid:{display:false}} } }
+});
+
+// Analytics Charts Variables (Lazy Loaded)
+let chartTotal = null, chartDiversity = null, chartSurname = null, chartPie = null;
+
+/* ======= MATH: LOCKED PROBABILITY ======= */
+function smartRedistribute(probs, lastEdited, locked, idx, newVal){
+  newVal = Math.max(0, Math.min(1, Number(newVal)));
+  const N = probs.length;
+  let p = probs.slice();
+  
+  let lockedSum = 0;
+  for(let i=0; i<N; i++) if(locked[i] && i !== idx) lockedSum += p[i];
+
+  let maxPossible = 1.0 - lockedSum;
+  if(maxPossible < 0) maxPossible = 0; 
+  if(newVal > maxPossible) newVal = maxPossible;
+  p[idx] = newVal;
+
+  let currentSum = lockedSum + newVal;
+  let remainingTotal = 1.0 - currentSum;
+  
+  let candidates = [];
+  for (let i=0; i<N; i++) if (i !== idx && !locked[i]) candidates.push(i);
+
+  if(candidates.length === 0) return p; 
+
+  candidates.sort((a,b)=> (lastEdited[a]||0) - (lastEdited[b]||0));
+
+  let candSum = 0;
+  candidates.forEach(c => candSum += p[c]);
+
+  if(candSum <= 1e-6) {
+      let split = remainingTotal / candidates.length;
+      candidates.forEach(c => p[c] = Math.max(0, split));
+  } else {
+      let delta = (1.0 - p.reduce((a,b)=>a+b, 0)); 
+      for(let loop=0; loop<20; loop++) {
+          if(Math.abs(delta) < 1e-9) break;
+          let active = candidates.filter(c => (delta < 0 && p[c] > 0) || (delta > 0 && p[c] < 1));
+          if(active.length === 0) break;
+          let split = delta / active.length;
+          active.forEach(c => {
+              let next = p[c] + split;
+              if(next < 0) { delta -= (0 - p[c]); p[c] = 0; }
+              else if(next > 1) { delta -= (1 - p[c]); p[c] = 1; }
+              else { p[c] = next; delta -= split; }
+          });
+      }
+  }
+  let finalSum = p.reduce((a,b)=>a+b,0);
+  if(Math.abs(1-finalSum) > 1e-9) p[candidates[candidates.length-1]] += (1 - finalSum);
+  return p;
+}
+
+/* ======= UI LOGIC ======= */
+function closeWelcome() {
+    document.getElementById('welcome-modal').style.display = 'none';
+}
+
+function calculateR0() {
+    let r0 = 0;
+    for(let i=0; i<state.probs.length; i++) r0 += i * state.probs[i];
+    const el = document.getElementById('r0-val');
+    el.innerText = r0.toFixed(2);
+    el.style.color = r0 <= 1.0 ? '#b91c1c' : '#15803d';
+}
+
+function toggleLock(idx) {
+    if (state.locked[idx]) {
+        state.locked[idx] = false;
+    } else {
+        const openIndices = state.locked.map((l, i) => l ? -1 : i).filter(i => i !== -1);
+        if (openIndices.length <= 2) {
+            const lockedIndices = state.locked.map((l, i) => l ? i : -1).filter(i => i !== -1);
+            if (lockedIndices.length > 0) {
+                const rand = lockedIndices[Math.floor(Math.random() * lockedIndices.length)];
+                state.locked[rand] = false;
+                state.locked[idx] = true;
+            }
+        } else {
+            state.locked[idx] = true;
+        }
+    }
+    renderProbSliders();
+}
+
+function renderProbSliders(){
+  const list = document.getElementById('prob-list');
+  list.innerHTML = '';
+  for (let i=0; i<state.q+1; i++){
+    const div = document.createElement('div'); 
+    div.className = state.locked[i] ? 'prob-row is-locked' : 'prob-row';
+    
+    div.innerHTML = `
+        <button class="lock-btn ${state.locked[i]?'locked':''}" onclick="toggleLock(${i})">
+            ${state.locked[i]?'🔒':'🔓'}
+        </button>
+        <label>t<sub>${i}</sub></label>
+        <input type="range" id="rng-${i}" min="0" max="100" value="${Math.round(state.probs[i]*100)}" 
+               ${state.locked[i]?'disabled':''} oninput="handleProbInput(${i}, this.value/100)">
+        <input type="number" id="num-${i}" min="0" max="1" step="0.01" value="${state.probs[i].toFixed(2)}" 
+               ${state.locked[i]?'disabled':''} onchange="handleProbInput(${i}, this.value)">
+    `;
+    list.appendChild(div);
+  }
+  calculateR0();
+}
+
+function updateProbUI() {
+    for (let i=0; i<state.q+1; i++){
+        let rng = document.getElementById(`rng-${i}`);
+        let num = document.getElementById(`num-${i}`);
+        if(rng && num) {
+            rng.value = Math.round(state.probs[i]*100);
+            num.value = state.probs[i].toFixed(2);
+        }
+    }
+    calculateR0();
+}
+
+function handleProbInput(idx, val){
+    state.lastEdited[idx] = Date.now();
+    state.probs = smartRedistribute(state.probs, state.lastEdited, state.locked, idx, parseFloat(val));
+    updateProbUI();
+}
+
+function resetProbsToUniform(){
+  state.probs = new Array(state.q+1).fill(1/(state.q+1));
+  state.locked = new Array(state.q+1).fill(false);
+  state.lastEdited = new Array(state.q+1).fill(0);
+  renderProbSliders();
+}
+
+/* ======= SIMULATION CORE ======= */
+let runTimer = null;
+
+function resetWorld(){
+  if(runTimer) clearInterval(runTimer);
+  state.running = false;
+  state.finished = false;
+  
+  document.getElementById('status').textContent = 'State: SETUP';
+  document.getElementById('btn-run').textContent = 'Start';
+  document.getElementById('current-pop').textContent = state.pop;
+  document.getElementById('btn-analyze').style.display = 'none';
+  
+  if (!state.probs || state.probs.length !== state.q+1) resetProbsToUniform();
+
+  state.entities = [];
+  state.census = [];
+  
+  const spacing = Math.max(15, canvas.width / state.pop);
+  let counts = {};
+  
+  for (let i=0; i<state.pop; i++){
+    state.entities.push({ x: (i * spacing) + 40, y: 60, gen: 0, familyId: i, reproduced: false });
+    counts[i] = 1;
+  }
+  
+  state.generationCounts = [{pop: state.pop, families: state.pop}];
+  state.census.push({ gen: 0, total: state.pop, families: state.pop, counts: counts });
+
+  canvas.width = Math.max(800, window.innerWidth - 420);
+  canvas.height = Math.max(600, (state.maxGen + 2) * genRowHeight);
+  updateMiniChart();
+  render();
+  window.scrollTo({ top: 0, behavior:'smooth' });
+}
+
+function stepGeneration(){
+  if (state.finished) return;
+
+  const maxGen = Math.max(...state.entities.map(e => e.gen));
+  if (maxGen >= state.maxGen) { finishSim("FINISHED"); return; }
+
+  const parents = state.entities.filter(e => e.gen === maxGen && !e.reproduced);
+
+  if (parents.length === 0) {
+      const nextGenPop = state.entities.filter(e => e.gen === maxGen + 1).length;
+      if (nextGenPop === 0) finishSim("EXTINCT");
+      return;
+  }
+
+  const children = [];
+  let familyCounts = {}; 
+
+  parents.forEach(parent => {
+      parent.reproduced = true; 
+      let r = Math.random(), sum = 0, k = 0;
+      for (let i=0; i<state.probs.length; i++) { sum += state.probs[i]; if(r<sum){k=i; break;} }
+
+      const spread = 20 / (parent.gen * 0.1 + 1); 
+      for(let c=0; c<k; c++) {
+          children.push({
+              x: parent.x + (c-(k-1)/2)*spread + (Math.random()-0.5)*5,
+              y: parent.y + genRowHeight,
+              gen: parent.gen + 1,
+              familyId: parent.familyId,
+              reproduced: false,
+              parentId: parent
+          });
+          familyCounts[parent.familyId] = (familyCounts[parent.familyId] || 0) + 1;
+      }
+  });
+
+  if (children.length > 0){
+    state.entities.push(...children);
+    
+    const newGenPop = children.length;
+    const uniqueFamilies = new Set(children.map(c => c.familyId)).size;
+    
+    document.getElementById('current-pop').textContent = newGenPop;
+    state.generationCounts.push({pop: newGenPop, families: uniqueFamilies});
+    state.census.push({ gen: maxGen+1, total: newGenPop, families: uniqueFamilies, counts: familyCounts });
+    
+    updateMiniChart();
+
+    const neededHeight = (maxGen + 3) * genRowHeight;
+    if (neededHeight > canvas.height) canvas.height = neededHeight;
+    setTimeout(()=>{ window.scrollTo({ top: canvas.offsetTop + (maxGen * genRowHeight) - 200, behavior:'smooth' }); }, 40);
+  } else {
+    document.getElementById('current-pop').textContent = 0;
+    state.generationCounts.push({pop: 0, families: 0});
+    state.census.push({ gen: maxGen+1, total: 0, families: 0, counts: {} });
+    updateMiniChart();
+    finishSim("EXTINCT");
+  }
+  render();
+}
+
+function finishSim(msg) {
+    state.running = false;
+    state.finished = true;
+    if(runTimer) clearInterval(runTimer);
+    document.getElementById('status').textContent = `State: ${msg}`;
+    document.getElementById('btn-run').textContent = 'Finished';
+    document.getElementById('btn-analyze').style.display = 'block';
+}
+
+function toggleRun(){
+    if(state.finished) resetWorld();
+    
+    state.running = !state.running;
+    const btn = document.getElementById('btn-run');
+    if(state.running) {
+        btn.textContent = "Pause";
+        document.getElementById('status').textContent = "State: RUNNING";
+        if(runTimer) clearInterval(runTimer);
+        runTimer = setInterval(stepGeneration, 300); 
+    } else {
+        btn.textContent = "Resume";
+        document.getElementById('status').textContent = "State: PAUSED";
+        clearInterval(runTimer);
+    }
+}
+
+function render(){
+    ctx.clearRect(0,0, canvas.width, canvas.height);
+    // Batch lines
+    ctx.lineWidth = 1; ctx.strokeStyle = '#8b4513';
+    ctx.beginPath();
+    state.entities.forEach(e => {
+        if(e.parentId) { ctx.moveTo(e.parentId.x, e.parentId.y); ctx.lineTo(e.x, e.y); }
+    });
+    ctx.stroke();
+    // Batch nodes
+    ctx.fillStyle = '#2c1a0b';
+    ctx.beginPath();
+    state.entities.forEach(e => {
+        ctx.moveTo(e.x+3, e.y); ctx.arc(e.x, e.y, 3, 0, Math.PI*2);
+    });
+    ctx.fill();
+    // Labels
+    ctx.fillStyle = '#5c4033'; ctx.font = '16px Cinzel';
+    for(let g=0; g<=state.maxGen; g++) {
+        ctx.fillText(`Gen ${g}`, 10, 60 + (g * genRowHeight) + 5);
+    }
+}
+
+function updateMiniChart(){
+    const labels = state.generationCounts.map((_, i) => `G${i}`);
+    const data = state.generationCounts.map(d => d.families);
+    miniChart.data.labels = labels;
+    miniChart.data.datasets[0].data = data;
+    miniChart.update();
+}
+
+/* ======= ANALYTICS ======= */
+function showAnalytics() {
+    document.getElementById('analytics-modal').style.display = 'flex';
+    // Initialize Input Constraint dynamically
+    const tracker = document.getElementById('surname-tracker-input');
+    tracker.max = state.pop; 
+    if(parseInt(tracker.value) > state.pop) tracker.value = state.pop;
+    
+    renderAnalyticsCharts();
+}
+function hideAnalytics() {
+    document.getElementById('analytics-modal').style.display = 'none';
+}
+
+function renderAnalyticsCharts() {
+    const gens = state.census.map(c => `G${c.gen}`);
+    
+    // 1. Total Pop Chart
+    if(chartTotal) chartTotal.destroy();
+    chartTotal = new Chart(document.getElementById('chart-total'), {
+        type: 'line',
+        data: {
+            labels: gens,
+            datasets: [{ label: 'Total Population', data: state.census.map(c=>c.total), borderColor: '#8b4513', tension: 0.2 }]
+        }
+    });
+
+    // 2. Surname Diversity (NEW)
+    if(chartDiversity) chartDiversity.destroy();
+    chartDiversity = new Chart(document.getElementById('chart-diversity'), {
+        type: 'line',
+        data: {
+            labels: gens,
+            datasets: [{ label: 'Unique Surnames', data: state.census.map(c=>c.families), borderColor: '#16a34a', tension: 0.2 }]
+        }
+    });
+
+    // 3. Init Pie Slider
+    const slider = document.getElementById('time-slider');
+    slider.max = state.census.length - 1;
+    slider.value = 0;
+    slider.oninput = (e) => updatePie(e.target.value);
+    
+    updatePie(0); 
+    updateSurnameChart(1);
+}
+
+function updateSurnameChart(val) {
+    let id = parseInt(val) - 1; // 1-based index to 0-based ID
+    
+    // Clamp ID to valid range
+    if(id < 0) id = 0;
+    if(id >= state.pop) id = state.pop - 1;
+    
+    const gens = state.census.map(c => `G${c.gen}`);
+    const surnameData = state.census.map(c => c.counts[id] || 0);
+    
+    if(chartSurname) chartSurname.destroy();
+    chartSurname = new Chart(document.getElementById('chart-surname'), {
+        type: 'line',
+        data: {
+            labels: gens,
+            datasets: [{ 
+                label: `Lineage #${id+1} Count`, 
+                data: surnameData, 
+                borderColor: '#2563eb', 
+                backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                fill: true,
+                tension: 0.2 
+            }]
+        },
+        options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+    });
+}
+
+function updatePie(genIndex) {
+    document.getElementById('view-gen-val').innerText = genIndex;
+    const data = state.census[genIndex].counts;
+    let sortedKeys = Object.keys(data).sort((a,b) => data[b] - data[a]);
+    let topKeys = sortedKeys.slice(0, 10);
+    let topValues = topKeys.map(k => data[k]);
+    
+    if(chartPie) chartPie.destroy();
+    chartPie = new Chart(document.getElementById('chart-pie'), {
+        type: 'pie',
+        data: {
+            labels: topKeys.map(k => `Fam ${parseInt(k)+1}`),
+            datasets: [{
+                data: topValues,
+                backgroundColor: ['#8b4513', '#a0522d', '#cd853f', '#deb887', '#f5f5dc', '#6b4423', '#2c1a0b', '#5c4033', '#800000', '#d2691e']
+            }]
+        },
+        options: { plugins: { legend: { position: 'right' } }, animation: false }
+    });
+}
+
+/* ======= BOOTSTRAP ======= */
+document.getElementById('sl-pop').addEventListener('input', (e)=>{ state.pop = parseInt(e.target.value); document.getElementById('disp-pop').textContent = e.target.value; resetWorld(); });
+document.getElementById('sl-gen').addEventListener('input', (e)=>{ state.maxGen = parseInt(e.target.value); document.getElementById('disp-gen').textContent = e.target.value; resetWorld(); });
+document.getElementById('sl-q').addEventListener('input', (e)=>{ 
+    state.q = parseInt(e.target.value); 
+    document.getElementById('disp-q').textContent = e.target.value; 
+    resetProbsToUniform(); 
+    resetWorld(); 
+});
+document.getElementById('btn-reset').addEventListener('click', resetWorld);
+document.getElementById('btn-run').addEventListener('click', toggleRun);
+document.getElementById('btn-step').addEventListener('click', stepGeneration);
+
+window.addEventListener('resize', ()=>{ canvas.width = Math.max(800, window.innerWidth - leftPanelWidth - 40); render(); });
+
+// Init
+resetProbsToUniform();
+resetWorld();
+
+</script>
+</body>
+</html>
